@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>History &amp; Progress</h1>
+    <p class="muted">Filter past workouts and track personal records.</p>
+  </div>
+  <a href="{{ url_for('log_workout') }}" class="btn btn-primary">+ Log Workout</a>
+</section>
+
+<form method="GET" action="{{ url_for('history') }}" class="card filter-bar">
+  <input
+    type="text"
+    name="exercise"
+    list="all-exercises"
+    placeholder="Filter by exercise..."
+    value="{{ exercise_filter }}"
+    class="filter-search"
+  >
+  <datalist id="all-exercises">
+    {% for name in all_exercises %}
+      <option value="{{ name }}"></option>
+    {% endfor %}
+  </datalist>
+
+  <select name="tag">
+    {% for t in tags %}
+      <option value="{{ t }}" {% if t == tag_filter %}selected{% endif %}>{{ t }}</option>
+    {% endfor %}
+  </select>
+
+  <select name="kind">
+    <option value="all" {% if kind_filter == 'all' %}selected{% endif %}>All types</option>
+    <option value="strength" {% if kind_filter == 'strength' %}selected{% endif %}>Strength</option>
+    <option value="cardio" {% if kind_filter == 'cardio' %}selected{% endif %}>Cardio</option>
+  </select>
+
+  <button type="submit" class="btn btn-ghost">Filter</button>
+  {% if exercise_filter or tag_filter != 'All' or kind_filter != 'all' %}
+    <a href="{{ url_for('history') }}" class="link-muted small">Reset</a>
+  {% endif %}
+</form>
+
+{% if chart %}
+  <section class="card chart-card">
+    <div class="card-head">
+      <h2>{{ chart.exercise }} — Weight Progress</h2>
+      <span class="pr-value">PR: <span data-kg="{{ chart.max_kg }}">{{ chart.max_kg | fmt_num }} kg</span></span>
+    </div>
+    <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" class="progress-svg" role="img" aria-label="Weight progress chart for {{ chart.exercise }}">
+      <polyline
+        fill="none"
+        stroke="var(--accent)"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        points="{{ chart.polyline }}"
+      />
+      {% for pt in chart.points %}
+        <circle cx="{{ pt.x }}" cy="{{ pt.y }}" r="4" fill="var(--accent)">
+          <title>{{ pt.date }}: {{ pt.weight_kg | fmt_num }} kg</title>
+        </circle>
+      {% endfor %}
+    </svg>
+    <div class="chart-meta muted small">
+      <span>{{ chart.points[0].date }}</span>
+      <span>Latest: <span data-kg="{{ chart.latest_kg }}">{{ chart.latest_kg | fmt_num }} kg</span></span>
+      <span>{{ chart.points[-1].date }}</span>
+    </div>
+  </section>
+{% endif %}
+
+{% if workouts %}
+  <div class="workout-list">
+    {% for w in workouts %}
+      <article class="card workout-card">
+        <div class="workout-head">
+          <div>
+            <div class="row-title">
+              <h3>{{ w.title }}</h3>
+              <span class="badge">{{ w.tag }}</span>
+            </div>
+            <div class="muted small">{{ w.workout_date | pretty_date }} · {{ w.workout_date }}</div>
+          </div>
+          <div class="workout-actions">
+            <a href="{{ url_for('log_workout', edit=w.id) }}" class="btn btn-ghost btn-sm">Edit</a>
+            <form method="POST" action="{{ url_for('delete_workout', workout_id=w.id) }}" onsubmit="return confirm('Delete this workout?');">
+              <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+            </form>
+          </div>
+        </div>
+
+        <ul class="entry-summary-list">
+          {% for e in w.entries %}
+            <li class="entry-summary">
+              <div class="entry-name">
+                <a href="{{ url_for('history', exercise=e.exercise) }}">{{ e.exercise }}</a>
+                {% if e.is_pr %}
+                  <span class="pr-badge">PR</span>
+                {% endif %}
+              </div>
+              <div class="entry-metrics">
+                {% if e.kind == 'strength' %}
+                  {% if e.sets is not none and e.reps is not none %}
+                    <span>{{ e.sets }} × {{ e.reps }}</span>
+                  {% elif e.sets is not none %}
+                    <span>{{ e.sets }} sets</span>
+                  {% elif e.reps is not none %}
+                    <span>{{ e.reps }} reps</span>
+                  {% endif %}
+                  {% if e.weight_kg is not none %}
+                    <span class="metric-strong" data-kg="{{ e.weight_kg }}">{{ e.weight_kg | fmt_num }} kg</span>
+                  {% endif %}
+                {% else %}
+                  {% if e.duration_min is not none %}
+                    <span>{{ e.duration_min | fmt_num }} min</span>
+                  {% endif %}
+                  {% if e.distance_km is not none %}
+                    <span class="metric-strong" data-km="{{ e.distance_km }}">{{ e.distance_km | fmt_num }} km</span>
+                  {% endif %}
+                  {% if e.duration_min and e.distance_km and e.duration_min > 0 and e.distance_km > 0 %}
+                    <span class="muted small" data-pace-min="{{ e.duration_min }}" data-pace-km="{{ e.distance_km }}"></span>
+                  {% endif %}
+                {% endif %}
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+
+        {% if w.notes %}
+          <p class="workout-notes muted small">{{ w.notes }}</p>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card empty-card">
+    <p class="empty-state">No workouts found. <a href="{{ url_for('log_workout') }}">Log one now</a>.</p>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Workout' if workout else 'Log Workout' }}{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>{{ 'Edit Workout' if workout else 'Log Workout' }}</h1>
+    <p class="muted">Track strength lifts, cardio sessions, or both.</p>
+  </div>
+  <a href="{{ url_for('history') }}" class="btn btn-ghost">Cancel</a>
+</section>
+
+<form method="POST" action="{{ url_for('log_workout') }}" class="card form-card" id="workout-form">
+  <input type="hidden" name="unit_system" id="unit-system-input" value="metric">
+  {% if workout %}
+    <input type="hidden" name="edit_id" value="{{ workout.id }}">
+  {% endif %}
+
+  <div class="form-grid">
+    <label class="field">
+      <span>Date</span>
+      <input type="date" name="workout_date" required value="{{ workout.workout_date if workout else today }}">
+    </label>
+
+    <label class="field">
+      <span>Tag</span>
+      <select name="tag">
+        {% set current_tag = workout.tag if workout else 'Push' %}
+        {% for t in tags %}
+          <option value="{{ t }}" {% if t == current_tag %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="field field-wide">
+      <span>Title <small class="muted">(optional)</small></span>
+      <input type="text" name="title" placeholder="e.g. Upper Body, Morning Run" value="{{ workout.title if workout else '' }}">
+    </label>
+  </div>
+
+  <div class="entries-section">
+    <div class="entries-head">
+      <h2>Exercises</h2>
+      <div class="btn-group">
+        <button type="button" class="btn btn-ghost btn-sm" id="add-strength">+ Strength</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="add-cardio">+ Cardio</button>
+      </div>
+    </div>
+
+    <div id="entries-list" class="entries-list">
+      {% if workout_entries %}
+        {% for e in workout_entries %}
+          <div class="entry-row" data-kind="{{ e.kind }}">
+            <input type="hidden" name="kind" value="{{ e.kind }}">
+            <span class="entry-kind-pill pill-{{ e.kind }}">{{ e.kind | title }}</span>
+
+            <label class="field entry-exercise">
+              <span class="sr-only">Exercise</span>
+              <input
+                type="text"
+                name="exercise"
+                required
+                placeholder="{{ 'Exercise (e.g. Bench Press)' if e.kind == 'strength' else 'Activity (e.g. Running)' }}"
+                list="{{ 'strength-list' if e.kind == 'strength' else 'cardio-list' }}"
+                value="{{ e.exercise }}"
+              >
+            </label>
+
+            {% if e.kind == 'strength' %}
+              <label class="field entry-num">
+                <span class="mini-label">Sets</span>
+                <input type="number" name="sets" min="0" step="1" placeholder="3" value="{{ e.sets if e.sets is not none else '' }}">
+              </label>
+              <label class="field entry-num">
+                <span class="mini-label">Reps</span>
+                <input type="number" name="reps" min="0" step="1" placeholder="10" value="{{ e.reps if e.reps is not none else '' }}">
+              </label>
+              <label class="field entry-num">
+                <span class="mini-label" data-unit-label="weight">kg</span>
+                <input
+                  type="number"
+                  name="weight"
+                  min="0"
+                  step="any"
+                  placeholder="0"
+                  data-input-kg="{{ e.weight_kg if e.weight_kg is not none else '' }}"
+                  value="{{ e.weight_kg | fmt_num if e.weight_kg is not none else '' }}"
+                >
+              </label>
+              <input type="hidden" name="duration_min" value="">
+              <input type="hidden" name="distance" value="">
+            {% else %}
+              <input type="hidden" name="sets" value="">
+              <input type="hidden" name="reps" value="">
+              <input type="hidden" name="weight" value="">
+              <label class="field entry-num">
+                <span class="mini-label">Min</span>
+                <input type="number" name="duration_min" min="0" step="any" placeholder="30" value="{{ e.duration_min | fmt_num if e.duration_min is not none else '' }}">
+              </label>
+              <label class="field entry-num">
+                <span class="mini-label" data-unit-label="distance">km</span>
+                <input
+                  type="number"
+                  name="distance"
+                  min="0"
+                  step="any"
+                  placeholder="5"
+                  data-input-km="{{ e.distance_km if e.distance_km is not none else '' }}"
+                  value="{{ e.distance_km | fmt_num if e.distance_km is not none else '' }}"
+                >
+              </label>
+            {% endif %}
+
+            <button type="button" class="remove-row" title="Remove row" aria-label="Remove exercise">×</button>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="entry-row" data-kind="strength">
+          <input type="hidden" name="kind" value="strength">
+          <span class="entry-kind-pill pill-strength">Strength</span>
+          <label class="field entry-exercise">
+            <span class="sr-only">Exercise</span>
+            <input type="text" name="exercise" required placeholder="Exercise (e.g. Bench Press)" list="strength-list">
+          </label>
+          <label class="field entry-num">
+            <span class="mini-label">Sets</span>
+            <input type="number" name="sets" min="0" step="1" placeholder="3">
+          </label>
+          <label class="field entry-num">
+            <span class="mini-label">Reps</span>
+            <input type="number" name="reps" min="0" step="1" placeholder="10">
+          </label>
+          <label class="field entry-num">
+            <span class="mini-label" data-unit-label="weight">kg</span>
+            <input type="number" name="weight" min="0" step="any" placeholder="0" data-input-kg="">
+          </label>
+          <input type="hidden" name="duration_min" value="">
+          <input type="hidden" name="distance" value="">
+          <button type="button" class="remove-row" title="Remove row" aria-label="Remove exercise">×</button>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <label class="field notes-field">
+    <span>Notes <small class="muted">(optional)</small></span>
+    <textarea name="notes" rows="2" placeholder="How did it feel?">{{ workout.notes if workout else '' }}</textarea>
+  </label>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">{{ 'Update Workout' if workout else 'Save Workout' }}</button>
+  </div>
+</form>
+
+<datalist id="strength-list">
+  {% for name in strength_names %}
+    <option value="{{ name }}"></option>
+  {% endfor %}
+</datalist>
+<datalist id="cardio-list">
+  {% for name in cardio_names %}
+    <option value="{{ name }}"></option>
+  {% endfor %}
+</datalist>
+
+<template id="tpl-strength">
+  <div class="entry-row" data-kind="strength">
+    <input type="hidden" name="kind" value="strength">
+    <span class="entry-kind-pill pill-strength">Strength</span>
+    <label class="field entry-exercise">
+      <span class="sr-only">Exercise</span>
+      <input type="text" name="exercise" required placeholder="Exercise (e.g. Squat)" list="strength-list">
+    </label>
+    <label class="field entry-num">
+      <span class="mini-label">Sets</span>
+      <input type="number" name="sets" min="0" step="1" placeholder="3">
+    </label>
+    <label class="field entry-num">
+      <span class="mini-label">Reps</span>
+      <input type="number" name="reps" min="0" step="1" placeholder="10">
+    </label>
+    <label class="field entry-num">
+      <span class="mini-label" data-unit-label="weight">kg</span>
+      <input type="number" name="weight" min="0" step="any" placeholder="0" data-input-kg="">
+    </label>
+    <input type="hidden" name="duration_min" value="">
+    <input type="hidden" name="distance" value="">
+    <button type="button" class="remove-row" title="Remove row" aria-label="Remove exercise">×</button>
+  </div>
+</template>
+
+<template id="tpl-cardio">
+  <div class="entry-row" data-kind="cardio">
+    <input type="hidden" name="kind" value="cardio">
+    <span class="entry-kind-pill pill-cardio">Cardio</span>
+    <label class="field entry-exercise">
+      <span class="sr-only">Exercise</span>
+      <input type="text" name="exercise" required placeholder="Activity (e.g. Running)" list="cardio-list">
+    </label>
+    <input type="hidden" name="sets" value="">
+    <input type="hidden" name="reps" value="">
+    <input type="hidden" name="weight" value="">
+    <label class="field entry-num">
+      <span class="mini-label">Min</span>
+      <input type="number" name="duration_min" min="0" step="any" placeholder="30">
+    </label>
+    <label class="field entry-num">
+      <span class="mini-label" data-unit-label="distance">km</span>
+      <input type="number" name="distance" min="0" step="any" placeholder="5" data-input-km="">
+    </label>
+    <button type="button" class="remove-row" title="Remove row" aria-label="Remove exercise">×</button>
+  </div>
+</template>
+{% endblock %}

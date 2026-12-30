@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="muted">Quick overview of your training.</p>
+  </div>
+  <a href="{{ url_for('log_workout') }}" class="btn btn-primary">+ Log Workout</a>
+</section>
+
+<section class="stats-grid">
+  <div class="card stat">
+    <span class="stat-label">This Week</span>
+    <strong class="stat-value">{{ week_workouts }}</strong>
+    <span class="stat-sub">workout{{ '' if week_workouts == 1 else 's' }}</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">Streak</span>
+    <strong class="stat-value">{{ streak }}</strong>
+    <span class="stat-sub">day{{ '' if streak == 1 else 's' }}</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">Cardio (Week)</span>
+    <strong class="stat-value">{{ week_cardio_min | fmt_num }}</strong>
+    <span class="stat-sub">min</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">Total Logged</span>
+    <strong class="stat-value">{{ total_workouts }}</strong>
+    <span class="stat-sub">session{{ '' if total_workouts == 1 else 's' }}</span>
+  </div>
+</section>
+
+<div class="two-col">
+  <section class="card">
+    <div class="card-head">
+      <h2>Recent Workouts</h2>
+      <a href="{{ url_for('history') }}" class="link-muted">View all →</a>
+    </div>
+
+    {% if recent_workouts %}
+      <ul class="simple-list">
+        {% for w in recent_workouts %}
+          <li class="list-row">
+            <div>
+              <div class="row-title">
+                <a href="{{ url_for('log_workout', edit=w.id) }}">{{ w.title }}</a>
+                <span class="badge">{{ w.tag }}</span>
+              </div>
+              <div class="muted small">
+                {{ w.workout_date | date_with_ago }} · {{ w.entries | length }} exercise{{ '' if w.entries | length == 1 else 's' }}
+              </div>
+            </div>
+            <div class="muted small row-right">
+              {% set has_str = w.entries | selectattr('kind', 'equalto', 'strength') | list | length %}
+              {% set has_car = w.entries | selectattr('kind', 'equalto', 'cardio') | list | length %}
+              {% if has_str and has_car %}Mixed{% elif has_car %}Cardio{% else %}Strength{% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty-state">No workouts yet. <a href="{{ url_for('log_workout') }}">Log your first session</a>.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Top PRs</h2>
+      <span class="muted small">Strength</span>
+    </div>
+
+    {% if top_prs %}
+      <ul class="simple-list">
+        {% for pr in top_prs %}
+          <li class="list-row">
+            <div>
+              <a href="{{ url_for('history', exercise=pr.exercise) }}" class="row-title-link">{{ pr.exercise }}</a>
+              <div class="muted small">{{ pr.last_date | pretty_date }}</div>
+            </div>
+            <span class="pr-value" data-kg="{{ pr.weight_kg }}">{{ pr.weight_kg | fmt_num }} kg</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty-state">Log strength lifts to track your personal records.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
